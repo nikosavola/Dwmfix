@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dwmfix"
+version = "1.2.6"
+description = "Background utility that forces Windows DWM to maintain high-performance composition, fixing secondary-monitor stutter caused by aggressive energy-saving throttling."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "PyQt6>=6.6,<7",
+    "pywin32>=306",
+]

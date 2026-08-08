@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import sys
 import os
 import winreg
@@ -6,9 +8,15 @@ import win32api
 import win32con
 import webbrowser
 import tempfile
+from typing import Any
 from PyQt6 import QtCore, QtGui, QtWidgets, QtNetwork
 
-def get_resource_path(relative_path):
+# TODO: once the app is packaged as an installable module, both this constant
+# and pyproject.toml's [project].version should derive from a single source
+# (e.g. importlib.metadata.version("dwmfix")) instead of being kept in sync by hand.
+__version__ = "1.2.6"
+
+def get_resource_path(relative_path: str) -> str:
     """Возвращает абсолютный путь к ресурсу, учитывая упаковку PyInstaller."""
     try:
         base_path = sys._MEIPASS
@@ -20,12 +28,12 @@ class CheckableComboBox(QtWidgets.QComboBox):
     """Выпадающий список с чекбоксами для выбора нескольких мониторов."""
     itemChecked = QtCore.pyqtSignal(int, bool)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         self.setModel(QtGui.QStandardItemModel(self))
         self.view().pressed.connect(self.handle_item_pressed)
 
-    def handle_item_pressed(self, index):
+    def handle_item_pressed(self, index: QtCore.QModelIndex) -> None:
         item = self.model().itemFromIndex(index)
         if item.checkState() == QtCore.Qt.CheckState.Checked:
             item.setCheckState(QtCore.Qt.CheckState.Unchecked)
@@ -36,14 +44,14 @@ class CheckableComboBox(QtWidgets.QComboBox):
         self.itemChecked.emit(index.row(), is_checked)
         self.update() # Перерисовываем для обновления отображаемого текста
 
-    def hidePopup(self):
+    def hidePopup(self) -> None:
         # Если кликнули внутри выпадающего списка (курсор мыши над ним), не закрываем
         view = self.view()
         if view and (view.underMouse() or view.viewport().underMouse()):
             return
         super().hidePopup()
 
-    def get_display_text(self):
+    def get_display_text(self) -> str:
         checked_texts = []
         for i in range(self.count()):
             item = self.model().item(i)
@@ -63,7 +71,7 @@ class CheckableComboBox(QtWidgets.QComboBox):
         else:
             return f"Displays: {', '.join(checked_texts)}"
 
-    def paintEvent(self, event):
+    def paintEvent(self, event: QtGui.QPaintEvent) -> None:
         painter = QtWidgets.QStylePainter(self)
         option = QtWidgets.QStyleOptionComboBox()
         self.initStyleOption(option)
@@ -75,7 +83,7 @@ class StealthWorker(QtWidgets.QWidget):
     """Графически активное окно для принудительной стимуляции DWM на конкретном мониторе."""
     positionChanged = QtCore.pyqtSignal(int, QtCore.QPoint)
 
-    def __init__(self, target_monitor_idx):
+    def __init__(self, target_monitor_idx: int) -> None:
         super().__init__()
         self.setWindowFlags(
             QtCore.Qt.WindowType.FramelessWindowHint |
@@ -104,13 +112,13 @@ class StealthWorker(QtWidgets.QWidget):
         
         self.move_to_monitor()
 
-    def update_opacity(self):
+    def update_opacity(self) -> None:
         if self.draggable:
             self.setWindowOpacity(0.9)
         else:
             self.setWindowOpacity(0.01)
 
-    def set_draggable(self, enabled):
+    def set_draggable(self, enabled: bool) -> None:
         self.draggable = enabled
         if enabled:
             # Разрешаем взаимодействие для перетаскивания
@@ -123,7 +131,7 @@ class StealthWorker(QtWidgets.QWidget):
         self.update_opacity()
         self.show()
 
-    def set_boost(self, enabled):
+    def set_boost(self, enabled: bool) -> None:
         self.is_boosted = enabled
         if enabled:
             self.setFixedSize(self.boost_size, self.boost_size)
@@ -131,7 +139,7 @@ class StealthWorker(QtWidgets.QWidget):
             self.setFixedSize(self.base_width, self.base_height)
         self.move_to_monitor()
 
-    def move_to_monitor(self):
+    def move_to_monitor(self) -> None:
         if self.custom_pos is not None:
             self.move(self.custom_pos)
             return
@@ -148,12 +156,12 @@ class StealthWorker(QtWidgets.QWidget):
         except:
             self.move(0, 0)
 
-    def mousePressEvent(self, event):
+    def mousePressEvent(self, event: QtGui.QMouseEvent) -> None:
         if self.draggable and event.button() == QtCore.Qt.MouseButton.LeftButton:
             self.drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
             event.accept()
 
-    def mouseMoveEvent(self, event):
+    def mouseMoveEvent(self, event: QtGui.QMouseEvent) -> None:
         if self.draggable and event.buttons() == QtCore.Qt.MouseButton.LeftButton:
             new_pos = event.globalPosition().toPoint() - self.drag_pos
             self.move(new_pos)
@@ -161,7 +169,7 @@ class StealthWorker(QtWidgets.QWidget):
             self.positionChanged.emit(self.target_monitor_idx, new_pos)
             event.accept()
 
-    def paintEvent(self, event):
+    def paintEvent(self, event: QtGui.QPaintEvent) -> None:
         if not self.render_timer.isActive():
             return
 
@@ -185,11 +193,11 @@ class StealthWorker(QtWidgets.QWidget):
 class UpdateCheckThread(QtCore.QThread):
     update_available = QtCore.pyqtSignal(str, str)  # (version, download_url)
 
-    def __init__(self, current_version):
+    def __init__(self, current_version: str) -> None:
         super().__init__()
         self.current_version = current_version
 
-    def run(self):
+    def run(self) -> None:
         try:
             import urllib.request
             import json
@@ -217,7 +225,7 @@ class UpdateCheckThread(QtCore.QThread):
         except Exception:
             pass
 
-    def is_newer(self, online, current):
+    def is_newer(self, online: str, current: str) -> bool:
         try:
             o_parts = [int(p) for p in online.split(".")]
             c_parts = [int(p) for p in current.split(".")]
@@ -233,11 +241,11 @@ class DownloadUpdateThread(QtCore.QThread):
     finished = QtCore.pyqtSignal(str)  # zip path
     error = QtCore.pyqtSignal(str)
 
-    def __init__(self, download_url):
+    def __init__(self, download_url: str) -> None:
         super().__init__()
         self.download_url = download_url
 
-    def run(self):
+    def run(self) -> None:
         try:
             import urllib.request
             req = urllib.request.Request(self.download_url, headers={"User-Agent": "DWMfix-Updater"})
@@ -263,7 +271,7 @@ class DownloadUpdateThread(QtCore.QThread):
             self.error.emit(str(e))
 
 class ControlPanel(QtWidgets.QWidget):
-    def __init__(self, server=None):
+    def __init__(self, server: QtNetwork.QLocalServer | None = None) -> None:
         super().__init__()
         self.server = server
         if self.server:
@@ -283,7 +291,7 @@ class ControlPanel(QtWidgets.QWidget):
         self.init_tray()
         
         # Проверка обновлений на старте
-        self.version = "1.2.6"
+        self.version = __version__
         self.update_thread = UpdateCheckThread(self.version)
         self.update_thread.update_available.connect(self.on_update_available)
         self.update_thread.start()
@@ -291,7 +299,7 @@ class ControlPanel(QtWidgets.QWidget):
         # Запуск фикса при старте
         self.start_fix()
 
-    def init_ui(self):
+    def init_ui(self) -> None:
         self.setWindowTitle("DWM Aggressive Fixer")
         self.setFixedSize(320, 435)
         if getattr(self, 'is_ontop', False):
@@ -398,7 +406,7 @@ class ControlPanel(QtWidgets.QWidget):
 
         self.setLayout(layout)
 
-    def resizeEvent(self, event):
+    def resizeEvent(self, event: QtGui.QResizeEvent) -> None:
         super().resizeEvent(event)
         if hasattr(self, 'btn_coffee'):
             x = self.width() - self.btn_coffee.width() - 10
@@ -406,7 +414,7 @@ class ControlPanel(QtWidgets.QWidget):
             self.btn_coffee.move(x, y)
             self.btn_coffee.raise_()
 
-    def init_tray(self):
+    def init_tray(self) -> None:
         self.tray_icon = QtWidgets.QSystemTrayIcon(self)
         pix = QtGui.QPixmap(16, 16)
         pix.fill(QtGui.QColor("#ff4b2b"))
@@ -422,27 +430,27 @@ class ControlPanel(QtWidgets.QWidget):
         self.tray_icon.activated.connect(lambda r: self.show_and_raise() if r == QtWidgets.QSystemTrayIcon.ActivationReason.Trigger else None)
         self.tray_icon.show()
 
-    def activate_stealth_mode(self):
+    def activate_stealth_mode(self) -> None:
         self.tray_icon.hide()
         self.hide()
 
-    def restore_from_stealth(self):
+    def restore_from_stealth(self) -> None:
         self.tray_icon.show()
         self.show_and_raise()
 
-    def handle_new_connection(self):
+    def handle_new_connection(self) -> None:
         socket = self.server.nextPendingConnection()
         if socket:
             socket.setParent(self)
             socket.readyRead.connect(lambda s=socket: self.read_socket(s))
 
-    def read_socket(self, socket):
+    def read_socket(self, socket: QtNetwork.QLocalSocket) -> None:
         data = socket.readAll().data()
         if data == b"restore":
             self.restore_from_stealth()
         socket.deleteLater()
 
-    def on_update_available(self, online_ver, download_url):
+    def on_update_available(self, online_ver: str, download_url: str) -> None:
         reply = QtWidgets.QMessageBox.question(
             self,
             "Update Available",
@@ -455,7 +463,7 @@ class ControlPanel(QtWidgets.QWidget):
                 return
             self.start_update_download(download_url)
 
-    def start_update_download(self, url):
+    def start_update_download(self, url: str) -> None:
         self.progress_dialog = QtWidgets.QProgressDialog("Downloading update...", "Cancel", 0, 100, self)
         self.progress_dialog.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
         self.progress_dialog.setAutoClose(True)
@@ -467,12 +475,12 @@ class ControlPanel(QtWidgets.QWidget):
         self.download_thread.error.connect(self.on_update_error)
         self.download_thread.start()
 
-    def on_update_error(self, err_msg):
+    def on_update_error(self, err_msg: str) -> None:
         if hasattr(self, 'progress_dialog'):
             self.progress_dialog.close()
         QtWidgets.QMessageBox.critical(self, "Update Error", f"Failed to download update:\n{err_msg}")
 
-    def install_update(self, zip_path):
+    def install_update(self, zip_path: str) -> None:
         if hasattr(self, 'progress_dialog'):
             self.progress_dialog.close()
             
@@ -509,12 +517,12 @@ rmdir /s /q "{extract_dir}"
         except Exception as e:
             QtWidgets.QMessageBox.critical(self, "Update Error", f"Failed to start updater:\n{str(e)}")
 
-    def hide_to_tray(self):
+    def hide_to_tray(self) -> None:
         self.hide()
         if self.tray_icon.isVisible():
             self.tray_icon.showMessage("DWM Fixer", "Active (Constant Mode)", QtWidgets.QSystemTrayIcon.MessageIcon.Information, 1500)
 
-    def update_monitor_list(self):
+    def update_monitor_list(self) -> None:
         self.mon_combo.clear()
         try:
             screens = QtGui.QGuiApplication.screens()
@@ -550,7 +558,7 @@ rmdir /s /q "{extract_dir}"
             model.appendRow(item)
             self.active_monitors.add(0)
 
-    def on_monitor_toggled(self, idx, checked):
+    def on_monitor_toggled(self, idx: int, checked: bool) -> None:
         if checked:
             self.active_monitors.add(idx)
             if self.is_active:
@@ -559,34 +567,34 @@ rmdir /s /q "{extract_dir}"
             self.active_monitors.discard(idx)
             self.stop_worker_for_monitor(idx)
 
-    def load_settings(self):
+    def load_settings(self) -> None:
         # Load boost mode
-        val_boost = self.settings.value("is_boosted")
+        val_boost: Any = self.settings.value("is_boosted")
         if val_boost is not None:
             self.is_boosted = (val_boost == 'true' or val_boost is True)
-            
+
         # Load stays on top mode
-        val_ontop = self.settings.value("is_ontop")
+        val_ontop: Any = self.settings.value("is_ontop")
         if val_ontop is not None:
             self.is_ontop = (val_ontop == 'true' or val_ontop is True)
         else:
             self.is_ontop = False
 
         for idx in range(10):  # Поддержка до 10 мониторов
-            x_val = self.settings.value(f"Positions/{idx}_x")
-            y_val = self.settings.value(f"Positions/{idx}_y")
+            x_val: Any = self.settings.value(f"Positions/{idx}_x")
+            y_val: Any = self.settings.value(f"Positions/{idx}_y")
             if x_val is not None and y_val is not None:
                 try:
                     self.custom_positions[idx] = QtCore.QPoint(int(x_val), int(y_val))
                 except (ValueError, TypeError):
                     pass
 
-    def on_worker_position_changed(self, idx, pos):
+    def on_worker_position_changed(self, idx: int, pos: QtCore.QPoint) -> None:
         self.custom_positions[idx] = pos
         self.settings.setValue(f"Positions/{idx}_x", pos.x())
         self.settings.setValue(f"Positions/{idx}_y", pos.y())
 
-    def start_worker_for_monitor(self, idx):
+    def start_worker_for_monitor(self, idx: int) -> None:
         if idx not in self.workers:
             worker = StealthWorker(idx)
             worker.set_boost(self.is_boosted)
@@ -600,7 +608,7 @@ rmdir /s /q "{extract_dir}"
             worker.raise_()
             self.workers[idx] = worker
 
-    def stop_worker_for_monitor(self, idx):
+    def stop_worker_for_monitor(self, idx: int) -> None:
         if idx in self.workers:
             worker = self.workers[idx]
             worker.render_timer.stop()
@@ -608,18 +616,18 @@ rmdir /s /q "{extract_dir}"
             worker.deleteLater()
             del self.workers[idx]
 
-    def toggle_adjustment(self, state):
+    def toggle_adjustment(self, state: int) -> None:
         self.is_adjusting = (state == 2)
         for worker in self.workers.values():
             worker.set_draggable(self.is_adjusting)
 
-    def toggle_boost(self, state):
+    def toggle_boost(self, state: int) -> None:
         self.is_boosted = (state == 2)
         self.settings.setValue("is_boosted", self.is_boosted)
         for worker in self.workers.values():
             worker.set_boost(self.is_boosted)
 
-    def is_startup_enabled(self):
+    def is_startup_enabled(self) -> bool:
         try:
             key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_READ)
             value, _ = winreg.QueryValueEx(key, "DWMfix")
@@ -628,7 +636,7 @@ rmdir /s /q "{extract_dir}"
         except WindowsError:
             return False
 
-    def toggle_startup(self, state):
+    def toggle_startup(self, state: int) -> None:
         key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
         
         if getattr(sys, 'frozen', False):
@@ -656,12 +664,12 @@ rmdir /s /q "{extract_dir}"
         except Exception:
             pass
 
-    def show_and_raise(self):
+    def show_and_raise(self) -> None:
         self.showNormal()
         self.activateWindow()
         self.raise_()
 
-    def toggle_ontop(self, state):
+    def toggle_ontop(self, state: int) -> None:
         self.is_ontop = (state == 2)
         self.settings.setValue("is_ontop", self.is_ontop)
         if self.is_ontop:
@@ -670,13 +678,13 @@ rmdir /s /q "{extract_dir}"
             self.setWindowFlags(self.windowFlags() & ~QtCore.Qt.WindowType.WindowStaysOnTopHint)
         self.show()
 
-    def toggle_fix(self):
+    def toggle_fix(self) -> None:
         if self.is_active:
             self.stop_fix()
         else:
             self.start_fix()
 
-    def start_fix(self):
+    def start_fix(self) -> None:
         self.is_active = True
         for idx in self.active_monitors:
             self.start_worker_for_monitor(idx)
@@ -684,7 +692,7 @@ rmdir /s /q "{extract_dir}"
         self.status_label.setStyleSheet("color: #00c8ff; font-weight: bold;")
         self.btn_toggle.setText("STOP FIX")
 
-    def stop_fix(self):
+    def stop_fix(self) -> None:
         self.is_active = False
         for idx in list(self.workers.keys()):
             self.stop_worker_for_monitor(idx)
@@ -692,7 +700,7 @@ rmdir /s /q "{extract_dir}"
         self.status_label.setStyleSheet("color: #ff4444; font-weight: bold;")
         self.btn_toggle.setText("START FIX")
 
-    def toggle_test_window(self):
+    def toggle_test_window(self) -> None:
         html_content = """<!DOCTYPE html>
 <html>
 <head>
@@ -945,7 +953,7 @@ rmdir /s /q "{extract_dir}"
         except Exception:
             pass
 
-    def closeEvent(self, event):
+    def closeEvent(self, event: QtGui.QCloseEvent) -> None:
         event.ignore()
         self.hide_to_tray()
 
