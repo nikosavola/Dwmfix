@@ -7,6 +7,7 @@ import win32con
 import webbrowser
 import tempfile
 from PyQt6 import QtCore, QtGui, QtWidgets, QtNetwork
+from packaging.version import parse, InvalidVersion
 
 def get_resource_path(relative_path):
     """Возвращает абсолютный путь к ресурсу, учитывая упаковку PyInstaller."""
@@ -219,14 +220,9 @@ class UpdateCheckThread(QtCore.QThread):
 
     def is_newer(self, online, current):
         try:
-            o_parts = [int(p) for p in online.split(".")]
-            c_parts = [int(p) for p in current.split(".")]
-            max_len = max(len(o_parts), len(c_parts))
-            o_parts += [0] * (max_len - len(o_parts))
-            c_parts += [0] * (max_len - len(c_parts))
-            return o_parts > c_parts
-        except Exception:
-            return online > current
+            return parse(online) > parse(current)
+        except InvalidVersion:
+            return False
 
 class DownloadUpdateThread(QtCore.QThread):
     progress = QtCore.pyqtSignal(int)
