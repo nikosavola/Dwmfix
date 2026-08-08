@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>DWM Fixer - Judder & Smoothness Analyzer</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #0c0c0e;
+            color: #d1d1d1;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+        .container {
+            text-align: center;
+            width: 90%;
+            max-width: 900px;
+        }
+        h1 {
+            font-size: 26px;
+            color: #ffffff;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        p {
+            font-size: 14px;
+            color: #8a8a93;
+            margin-bottom: 20px;
+        }
+        .controls {
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+        .btn {
+            background-color: #1a1a1f;
+            border: 1px solid #2a2a2f;
+            color: #d1d1d1;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .btn:hover {
+            background-color: #24242b;
+        }
+        .btn.active {
+            background-color: #00c8ff;
+            color: #0c0c0e;
+            border-color: #00c8ff;
+        }
+        canvas {
+            background-color: #000000;
+            border: 1px solid #1a1a22;
+            border-radius: 8px;
+            width: 100%;
+            height: 400px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+        .kofi-container {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+        }
+        @keyframes custom-wiggle {
+            0% { transform: rotate(0deg) scale(1); }
+            20% { transform: rotate(-10deg) scale(1.1); }
+            40% { transform: rotate(10deg) scale(1.1); }
+            60% { transform: rotate(-10deg) scale(1.1); }
+            80% { transform: rotate(10deg) scale(1.1); }
+            100% { transform: rotate(0deg) scale(1); }
+        }
+        .kofiimg, .kofi-img, img[src*="cup-border"] {
+            animation: none !important;
+        }
+        .kofi-button:hover .kofiimg, 
+        .kofi-button:hover .kofi-img,
+        .kofi-button:hover img[src*="cup-border"],
+        a[href*="ko-fi.com"]:hover img {
+            animation: custom-wiggle 0.6s ease-in-out !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="kofi-container">
+        <script type='text/javascript' src='https://storage.ko-fi.com/cdn/widget/Widget_2.js'></script>
+        <script type='text/javascript'>
+            kofiwidget2.init('Support me on Ko-fi', '#13131a', 'M2C51ZTNGT');
+            kofiwidget2.draw();
+        </script>
+    </div>
+
+    <div class="container">
+        <h1>DWM Fixer - Judder & Smoothness Analyzer</h1>
+        <p>Drag this window to your second monitor. Toggling the fix will reveal massive differences in scrolling text clarity at 24 FPS.</p>
+        
+        <div class="controls">
+            <button class="btn" id="btn60" onclick="setFps(60)">60 FPS</button>
+            <button class="btn" id="btn30" onclick="setFps(30)">30 FPS</button>
+            <button class="btn active" id="btn24" onclick="setFps(24)">24 FPS (Movie Judder Test)</button>
+        </div>
+
+        <canvas id="testCanvas"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('testCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let fpsLimit = 24;
+        let lastFrameTime = performance.now();
+        let lastTickTime = performance.now();
+        
+        // Scrolling offsets
+        let horizontalX = 0;
+        let verticalY = 0;
+        
+        // Speeds (pixels per second)
+        const horizontalSpeed = 350;
+        const verticalSpeed = 130;
+
+        // Custom instruction text scrolling from bottom to top
+        const credits = [
+            "SMOOTHNESS TEST INSTRUCTIONS",
+            "----------------------------",
+            "1. Drag this window to the second monitor.",
+            "2. Toggle the fix in the Control Panel.",
+            "",
+            "When the fix is ACTIVE,",
+            "this text will glide smoothly.",
+            "When the fix is STOPPED,",
+            "the text will stutter and judder.",
+            "",
+            "The difference is most visible",
+            "when running at 24 FPS.",
+            "",
+            "DWM FIXER ACTIVE MODE TEST"
+        ];
+
+        function setFps(fps) {
+            fpsLimit = fps;
+            document.getElementById('btn60').classList.toggle('active', fps === 60);
+            document.getElementById('btn30').classList.toggle('active', fps === 30);
+            document.getElementById('btn24').classList.toggle('active', fps === 24);
+        }
+
+        function resize() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            verticalY = canvas.height - 100;
+            horizontalX = canvas.width; // Start offscreen right
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function draw(time) {
+            requestAnimationFrame(draw);
+            
+            const delta = time - lastFrameTime;
+            const targetInterval = 1000 / fpsLimit;
+            
+            if (delta < targetInterval - 0.5) {
+                return; // Limit frame rate
+            }
+            
+            const now = performance.now();
+            const realDelta = now - lastTickTime;
+            lastTickTime = now;
+            
+            lastFrameTime = time - (delta % targetInterval);
+
+            // Clear canvas to pure black for maximum text contrast
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw horizontal ticker track background (pure black)
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 20, canvas.width, 80);
+            
+            // Draw a subtle border separating sections
+            ctx.strokeStyle = '#1a1a22';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, 110);
+            ctx.lineTo(canvas.width, 110);
+            ctx.stroke();
+
+            // Calculate scrolling based on real time delta
+            const dt = realDelta / 1000;
+            
+            // 1. Horizontal ticker scroll (Big, Bold text)
+            const tickerText = "DWM FIXER JUDDER TEST • DWM FIXER JUDDER TEST • DWM FIXER JUDDER TEST";
+            ctx.font = 'bold 36px "Segoe UI", Arial';
+            const textWidth = ctx.measureText(tickerText).width;
+            
+            horizontalX -= horizontalSpeed * dt;
+            if (horizontalX < -textWidth) {
+                horizontalX = canvas.width;
+            }
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(tickerText, horizontalX, 70);
+            
+            // 2. Vertical Credit Roll (Centered, medium text)
+            ctx.font = 'bold 18px "Segoe UI", Arial';
+            ctx.textAlign = 'center';
+            
+            const creditSpacing = 35;
+            const totalCreditsHeight = credits.length * creditSpacing;
+            
+            verticalY -= verticalSpeed * dt;
+            if (verticalY < -totalCreditsHeight) {
+                verticalY = canvas.height - 120;
+            }
+            
+            credits.forEach((line, index) => {
+                const yPos = verticalY + (index * creditSpacing);
+                if (yPos > 120 && yPos < canvas.height - 10) {
+                    // Highlight header lines
+                    if (index === 0 || index === 2 || index === 9) {
+                        ctx.fillStyle = '#00c8ff';
+                    } else {
+                        ctx.fillStyle = '#d1d1d1';
+                    }
+                    ctx.fillText(line, canvas.width / 2, yPos);
+                }
+            });
+            ctx.textAlign = 'left'; // Reset alignment
+        }
+
+        requestAnimationFrame(draw);
+    </script>
+</body>
+</html>
