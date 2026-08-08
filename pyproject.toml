@@ -1,0 +1,17 @@
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+# Default rule set (pyflakes + a subset of pycodestyle) is sufficient here.
+# This codebase is Windows-only (win32*/winreg imports); ruff only parses and
+# lints statically, it never executes the code, so this is safe without
+# installing PyQt6/pywin32 in CI.
+select = ["E", "F", "W"]
+ignore = [
+    "E501", # long line already tolerated pre-CI; not worth churn-fixing here
+    "W291", # trailing whitespace present in existing code, out of scope for this change
+    "W293", # blank line with whitespace, same as above
+    "F401", # some win32* imports are currently unused pending cleanup on another branch
+    "E722", # one pre-existing bare `except:` in DWMfix.py, out of scope for this change
+]

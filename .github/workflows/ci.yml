@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install ruff
+        run: pip install ruff
+
+      - name: Lint with ruff
+        # Note: this deliberately does NOT install PyQt6/pywin32. Ruff only
+        # parses and statically lints the code, it never imports/executes it,
+        # so linting DWMfix.py's win32*/winreg-dependent code works fine here
+        # even though those packages are Windows-only.
+        run: ruff check .
+
+      - name: Install pytest
+        run: pip install pytest
+
+      - name: Run tests
+        run: pytest -q tests/

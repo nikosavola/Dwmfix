@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pyinstaller
+
+      - name: Build with PyInstaller
+        run: pyinstaller DWMfix.spec
+
+      - name: Zip build output
+        # DWMfix.spec builds a single DWMfix.exe (onefile mode) into dist/.
+        # install_update() in DWMfix.py expects a flat DWMfix.exe at the top
+        # level of the extracted zip (its "else" branch), so zip the exe
+        # directly rather than the dist/ directory.
+        run: Compress-Archive -Path dist/DWMfix.exe -DestinationPath DWMfix.zip
+
+      - name: Compute SHA-256 checksum
+        # Matches standard `sha256sum` output format: "<hex>  <filename>".
+        # Pairs with the checksum-verification feature landing separately
+        # in claude/fix-update-verification.
+        run: |
+          $hash = (Get-FileHash -Path DWMfix.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  DWMfix.zip" | Out-File -FilePath DWMfix.zip.sha256 -Encoding ascii -NoNewline
+
+      - name: Upload release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            DWMfix.zip
+            DWMfix.zip.sha256
