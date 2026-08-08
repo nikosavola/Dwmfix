@@ -7,6 +7,7 @@ import win32con
 import webbrowser
 import tempfile
 from PyQt6 import QtCore, QtGui, QtWidgets, QtNetwork
+from dwmfix_pure import is_newer_version, format_display_text
 
 def get_resource_path(relative_path):
     """Возвращает абсолютный путь к ресурсу, учитывая упаковку PyInstaller."""
@@ -44,24 +45,12 @@ class CheckableComboBox(QtWidgets.QComboBox):
         super().hidePopup()
 
     def get_display_text(self):
-        checked_texts = []
+        labels_and_checked = []
         for i in range(self.count()):
             item = self.model().item(i)
-            if item and item.checkState() == QtCore.Qt.CheckState.Checked:
-                txt = item.text()
-                if "Display" in txt:
-                    parts = txt.split(" ")
-                    if len(parts) > 1:
-                        checked_texts.append(parts[1])
-                else:
-                    checked_texts.append(str(i))
-        
-        if not checked_texts:
-            return "None"
-        elif len(checked_texts) == 1:
-            return f"Display {checked_texts[0]}"
-        else:
-            return f"Displays: {', '.join(checked_texts)}"
+            if item:
+                labels_and_checked.append((item.text(), item.checkState() == QtCore.Qt.CheckState.Checked))
+        return format_display_text(labels_and_checked)
 
     def paintEvent(self, event):
         painter = QtWidgets.QStylePainter(self)
@@ -218,15 +207,7 @@ class UpdateCheckThread(QtCore.QThread):
             pass
 
     def is_newer(self, online, current):
-        try:
-            o_parts = [int(p) for p in online.split(".")]
-            c_parts = [int(p) for p in current.split(".")]
-            max_len = max(len(o_parts), len(c_parts))
-            o_parts += [0] * (max_len - len(o_parts))
-            c_parts += [0] * (max_len - len(c_parts))
-            return o_parts > c_parts
-        except Exception:
-            return online > current
+        return is_newer_version(online, current)
 
 class DownloadUpdateThread(QtCore.QThread):
     progress = QtCore.pyqtSignal(int)
