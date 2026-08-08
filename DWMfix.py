@@ -1,5 +1,6 @@
 import sys
 import os
+import logging
 import winreg
 import win32gui
 import win32api
@@ -7,6 +8,8 @@ import win32con
 import webbrowser
 import tempfile
 from PyQt6 import QtCore, QtGui, QtWidgets, QtNetwork
+
+logger = logging.getLogger("dwmfix")
 
 def get_resource_path(relative_path):
     """Возвращает абсолютный путь к ресурсу, учитывая упаковку PyInstaller."""
@@ -641,20 +644,14 @@ rmdir /s /q "{extract_dir}"
             key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_ALL_ACCESS)
             if state == 2:
                 winreg.SetValueEx(key, "DWMfix", 0, winreg.REG_SZ, exe_path)
-                try:
-                    approve_key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", 0, winreg.KEY_ALL_ACCESS)
-                    winreg.DeleteValue(approve_key, "DWMfix")
-                    winreg.CloseKey(approve_key)
-                except Exception:
-                    pass
             else:
                 try:
                     winreg.DeleteValue(key, "DWMfix")
                 except FileNotFoundError:
                     pass
             winreg.CloseKey(key)
-        except Exception:
-            pass
+        except Exception as e:
+            logging.warning("Failed to update startup registry entry: %s", e)
 
     def show_and_raise(self):
         self.showNormal()
